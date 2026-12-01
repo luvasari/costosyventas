@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi Microemprendimiento</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#faf8f5;--card:#fff;--tx:#2b2622;--mut:#7a716a;--bd:#e6dfd7;--ac:#c2571a;--act:#fff;--ok:#2f7d4f;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1c1917;--card:#292524;--tx:#f3eee9;--mut:#a8a09a;--bd:#3d3733;--ac:#ec8a4e;--act:#1c1917;--ok:#6cc58f;--bad:#f28b82}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1c1917;--card:#292524;--tx:#f3eee9;--mut:#a8a09a;--bd:#3d3733;--ac:#ec8a4e;--act:#1c1917;--ok:#6cc58f;--bad:#f28b82}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 12px}
+nav{display:flex;gap:6px;margin-bottom:14px}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600}
+nav button.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+nav button{font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px;flex:1;min-width:90px}
+input,select{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);width:100%;min-width:0}
+.btn{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:var(--act);font:inherit;font-weight:600}
+.btn.s{background:transparent;color:var(--bad);border:1px solid var(--bd);padding:6px 10px;font-weight:500}
+.btn.g{background:var(--ok);color:var(--act)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.nm{font-weight:700}
+.low{color:var(--bad);font-size:12px;font-weight:700}
+.mut{color:var(--mut);font-size:13px}
+.sum{display:flex;justify-content:space-between;padding:3px 0;font-size:15px}
+.sum.t{border-top:1px solid var(--bd);margin-top:4px;padding-top:8px;font-weight:800;font-size:18px;color:var(--ac)}
+.it{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.it select{flex:2}.it input{flex:1}
+#toast{color:var(--ok);font-size:14px;min-height:20px;margin-bottom:6px}
+.tbl{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>🧵 Mi Microemprendimiento</h1>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<div id="v"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KEY='microapp-v1';
+let S={ins:[],prod:[],log:[],cfg:{hora:0,gan:30}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const money=n=>'$ '+(+n||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+let tab='stock',pend=null;
+const insById=id=>S.ins.find(x=>x.id===id);
+const toast=m=>{$('#toast').textContent=m;setTimeout(()=>{$('#toast').textContent=''},3500)};
+
+function calc(p){
+  const L=Math.max(1,+p.lote||1),ext=+p.extras||0;
+  const ci=p.items.reduce((a,it)=>{const i=insById(it.ins);return a+(i?i.costo*it.q:0)},0)/L*(1+(+p.merma||0)/100);
+  const mano=(+p.horas||0)*(+S.cfg.hora||0)/L;
+  const gan=(ci+ext)*((+p.gan||0)/100);
+  return {ci,ext,mano,gan,costo:ci+ext+mano,precio:ci+ext+gan+mano};
+}
+
+function vStock(){
+  const list=S.ins.map(i=>`<div class="card"><div class="top"><div><div class="nm">${esc(i.nombre)}</div>
+  <div class="mut">${money(i.costo)} por ${esc(i.unidad)}</div>${i.stock<=i.min?'<div class="low">⚠ Stock bajo</div>':''}</div>
+  <button class="btn s" data-act="delIns" data-id="${i.id}">${pend===i.id?'¿Seguro?':'Borrar'}</button></div>
+  <div class="row"><label>Stock (${esc(i.unidad)})<input type="number" step="any" value="${i.stock}" data-c="ins" data-k="stock" data-id="${i.id}"></label>
+  <label>Mínimo<input type="number" step="any" value="${i.min}" data-c="ins" data-k="min" data-id="${i.id}"></label>
+  <label>Costo por ${esc(i.unidad)}<input type="number" step="any" value="${i.costo}" data-c="ins" data-k="costo" data-id="${i.id}"></label></div>
+  <div class="row" style="margin-top:8px"><label>Compré (${esc(i.unidad)})<input type="number" step="any" data-buy="q"></label><label>Precio pagado ($)<input type="number" step="any" data-buy="p"></label><label>Costo por ${esc(i.unidad)}<input readonly data-buy="r" value="—"></label><button class="btn g" data-act="buyIns" data-id="${i.id}">Sumar compra</button></div></div>`).join('');
+  return `<div class="card"><div class="nm" style="margin-bottom:8px">Nuevo insumo</div><div class="row">
+  <label style="flex:2">Nombre<input id="n" placeholder="Ej: Hilo, cera, tela"></label>
+  <label>Unidad<input id="u" placeholder="kg, m, un"></label>
+  <label>Cant. comprada<input type="number" step="any" id="cq" data-buy="q" value="0"></label><label>Precio pagado ($)<input type="number" step="any" id="cp" data-buy="p" value="0"></label>
+  <label>Mínimo<input id="m" type="number" step="any" value="0"></label>
+  <label>Costo por unidad<input readonly data-buy="r" value="—"></label>
+  <button class="btn" data-act="addIns">Agregar</button></div></div>`+(list||'<p class="mut">Todavía no cargaste insumos.</p>');
+}
+
+function vProd(){
+  const cards=S.prod.map(p=>{
+    const r=calc(p);
+    const items=p.items.map((it,k)=>`<div class="it"><select data-c="item" data-k="ins" data-id="${p.id}" data-i="${k}">${S.ins.map(i=>`<option value="${i.id}"${i.id===it.ins?' selected':''}>${esc(i.nombre)} (${esc(i.unidad)})</option>`).join('')}</select>
+    <input type="number" step="any" value="${it.q}" data-c="item" data-k="q" data-id="${p.id}" data-i="${k}"><button class="btn s" data-act="delItem" data-id="${p.id}" data-i="${k}">✕</button></div>`).join('');
+    return `<div class="card"><div class="top"><div class="nm">${esc(p.nombre)}</div><button class="btn s" data-act="delProd" data-id="${p.id}">${pend===p.id?'¿Seguro?':'Borrar'}</button></div>
+    <div class="mut" style="margin-bottom:6px">Insumos que usás en una tanda</div>${items}
+    <button class="btn s" style="color:var(--ac)" data-act="addItem" data-id="${p.id}">+ Insumo</button>
+    <div class="row" style="margin:10px 0"><label>Unidades por tanda<input type="number" min="1" step="any" value="${p.lote||1}" data-c="prod" data-k="lote" data-id="${p.id}"></label><label>Horas por tanda<input type="number" step="any" value="${p.horas}" data-c="prod" data-k="horas" data-id="${p.id}"></label>
+    <label>Extras por unidad ($)<input type="number" step="any" value="${p.extras||0}" data-c="prod" data-k="extras" data-id="${p.id}"></label><label>% de merma<input type="number" step="any" value="${p.merma||0}" data-c="prod" data-k="merma" data-id="${p.id}"></label><label>% de ganancia<input type="number" step="any" value="${p.gan}" data-c="prod" data-k="gan" data-id="${p.id}"></label></div>
+    <div class="sum"><span>Insumos por unidad (con merma)</span><span>${money(r.ci)}</span></div>
+    <div class="sum"><span>Extras (envase, etiqueta, etc.)</span><span>${money(r.ext)}</span></div><div class="sum"><span>Mano de obra</span><span>${money(r.mano)}</span></div>
+    <div class="sum"><span>Costo total</span><span>${money(r.costo)}</span></div>
+    <div class="sum"><span>Ganancia (${+p.gan||0}% s/ insumos y extras)</span><span>${money(r.gan)}</span></div>
+    <div class="sum t"><span>Precio de venta</span><span>${money(r.precio)}</span></div>
+    <div class="row" style="margin-top:10px"><label style="max-width:110px">Unidades<input type="number" min="1" step="any" value="${p.qty||1}" data-c="prod" data-k="qty" data-id="${p.id}"></label><button class="btn g" style="flex:1" data-act="make" data-id="${p.id}">Producir y descontar stock</button></div></div>`}).join('');
+  return `<div class="card"><div class="row"><label style="flex:3">Nuevo producto<input id="pn" placeholder="Ej: Vela de soja"></label><button class="btn" data-act="addProd">Crear</button></div></div>`+(cards||'<p class="mut">Creá tu primer producto y sumale insumos.</p>');
+}
+
+function vBuy(){
+  const l=S.ins.filter(i=>i.stock<=i.min).map(i=>({i,f:Math.max(Math.round((i.min-i.stock)*1e6)/1e6,0)}));
+  const tot=l.reduce((a,x)=>a+x.f*x.i.costo,0);
+  const rows=l.map(({i,f})=>`<div class="card"><div class="top"><div class="nm">${esc(i.nombre)}</div><div class="${f>0?'low':'mut'}">${f>0?'Faltan '+f+' '+esc(i.unidad):(i.stock<=0?'Sin stock':'En el mínimo')}</div></div><div class="sum"><span>Stock / mínimo</span><span>${i.stock} / ${i.min} ${esc(i.unidad)}</span></div><div class="sum"><span>Costo estimado</span><span>${money(f*i.costo)}</span></div></div>`).join('');
+  return `<div class="card"><div class="sum t"><span>Total estimado</span><span>${money(tot)}</span></div><div class="mut">Con el último costo cargado de cada insumo.</div></div>`+(rows||'<p class="mut">No hay insumos bajo el mínimo. Todo en orden.</p>');
+}
+
+function vLog(){
+  const tot=S.log.reduce((a,x)=>a+x.precio*x.n,0),un=S.log.reduce((a,x)=>a+x.n,0);
+  const rows=S.log.map(x=>`<div class="card"><div class="top"><div><div class="nm">${esc(x.nombre)} × ${x.n}</div><div class="mut">${new Date(x.f).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}</div></div><button class="btn s" data-act="delLog" data-id="${x.id}">${pend===x.id?'¿Seguro?':'Borrar'}</button></div>
+  <div class="sum"><span>Precio de venta c/u</span><span>${money(x.precio)}</span></div><div class="sum"><span>Total</span><span><b>${money(x.precio*x.n)}</b></span></div></div>`).join('');
+  return `<div class="card"><div class="sum"><span>Unidades producidas</span><span>${un}</span></div><div class="sum t"><span>Valor total de venta</span><span>${money(tot)}</span></div></div>`+(rows||'<p class="mut">Acá van a aparecer los productos que registres con Producir.</p>');
+}
+
+function vCfg(){
+  return `<div class="card"><div class="row"><label>Valor de tu hora de trabajo ($)<input type="number" step="any" value="${S.cfg.hora}" data-c="cfg" data-k="hora"></label>
+  <label>% de ganancia por defecto<input type="number" step="any" value="${S.cfg.gan}" data-c="cfg" data-k="gan"></label></div>
+  <p class="mut">Precio de venta = costo de insumos + % de ganancia + (horas × valor hora). El % por defecto se usa en los productos nuevos.</p>
+  <p class="mut">Los datos se guardan en este navegador.</p></div>
+  <div class="card"><div class="nm">Respaldo</div><p class="mut">Generá el respaldo, copiá el texto y guardalo en un lugar seguro (notas, mail). Para restaurar, pegalo acá y tocá Restaurar.</p><textarea id="bk" rows="5" style="width:100%;font:12px monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-act="bkMake">Generar y copiar</button><button class="btn s" data-act="bkRestore">Restaurar</button></div></div>`;
+}
+
+function render(){
+  $('#nav').innerHTML=[['stock','Stock'],['prod','Productos'],['log','Hechos'],['buy','Compras'],['cfg','Ajustes']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('');
+  $('#v').innerHTML=tab==='stock'?vStock():tab==='prod'?vProd():tab==='log'?vLog():tab==='buy'?vBuy():vCfg();
+}
+
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;if(!d.k)return;
+  const v=t.type==='number'?(parseFloat(t.value)||0):t.value;
+  if(d.c==='cfg')S.cfg[d.k]=v;
+  else if(d.c==='ins')insById(d.id)[d.k]=v;
+  else if(d.c==='prod')S.prod.find(x=>x.id===d.id)[d.k]=v;
+  else if(d.c==='item')S.prod.find(x=>x.id===d.id).items[+d.i][d.k]=v;
+  save();if(d.k!=='qty')render();
+});
+
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t.dataset.buy)return;
+  const c=t.closest('.row'),q=parseFloat(c.querySelector('[data-buy="q"]').value)||0,p=parseFloat(c.querySelector('[data-buy="p"]').value)||0;
+  c.querySelector('[data-buy="r"]').value=q>0?money(p/q):'—';
+});
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act],[data-tab]');if(!b)return;
+  const d=b.dataset;
+  if(!['delIns','delProd','delLog','bkRestore'].includes(d.act))pend=null;
+  if(d.tab){tab=d.tab;render();return}
+  const P=()=>S.prod.find(x=>x.id===d.id);
+  if(d.act==='addIns'){
+    const n=$('#n').value.trim();if(!n){toast('Poné un nombre');return}
+    const q=parseFloat($('#cq').value)||0,pr=parseFloat($('#cp').value)||0;
+    if(q<=0){toast('Poné la cantidad comprada');return}
+    S.ins.push({id:uid(),nombre:n,unidad:$('#u').value.trim()||'un',stock:q,min:parseFloat($('#m').value)||0,costo:pr/q});
+  }else if(d.act==='delIns'){
+    if(pend!==d.id){pend=d.id;render();return}pend=null;
+    S.ins=S.ins.filter(x=>x.id!==d.id);S.prod.forEach(p=>p.items=p.items.filter(i=>i.ins!==d.id));
+  }else if(d.act==='addProd'){
+    const n=$('#pn').value.trim();if(!n){toast('Poné un nombre');return}
+    S.prod.push({id:uid(),nombre:n,items:[],horas:0,gan:S.cfg.gan});
+  }else if(d.act==='delProd'){
+    if(pend!==d.id){pend=d.id;render();return}pend=null;S.prod=S.prod.filter(x=>x.id!==d.id);
+  }else if(d.act==='addItem'){
+    if(!S.ins.length){toast('Primero cargá insumos en Stock');return}
+    P().items.push({ins:S.ins[0].id,q:1});
+  }else if(d.act==='delItem'){P().items.splice(+d.i,1)}
+  else if(d.act==='bkMake'){
+    const ta=$('#bk');ta.value=JSON.stringify(S);ta.select();
+    document.querySelector('[data-act="bkRestore"]').textContent='Restaurar';
+    try{navigator.clipboard.writeText(ta.value).then(()=>toast('Respaldo copiado'),()=>toast('Copiá el texto seleccionado'))}catch(e){toast('Copiá el texto seleccionado')}
+    return;
+  }
+  else if(d.act==='bkRestore'){
+    if(pend!=='bk'){pend='bk';b.textContent='¿Seguro? Reemplaza todo';return}
+    pend=null;
+    try{const o=JSON.parse($('#bk').value);if(!Array.isArray(o.ins)||!Array.isArray(o.prod))throw 0;S=Object.assign({ins:[],prod:[],log:[],cfg:{hora:0,gan:30}},o);save();render();toast('Datos restaurados')}catch(e){b.textContent='Restaurar';toast('El texto no es un respaldo válido')}
+    return;
+  }
+  else if(d.act==='buyIns'){
+    const c=b.closest('.row'),q=parseFloat(c.querySelector('[data-buy="q"]').value)||0,p=parseFloat(c.querySelector('[data-buy="p"]').value)||0;
+    if(q<=0){toast('Poné la cantidad comprada');return}
+    const i=insById(d.id);i.stock=Math.round((i.stock+q)*1e6)/1e6;i.costo=p/q;toast('Compra sumada al stock');
+  }
+  else if(d.act==='delLog'){if(pend!==d.id){pend=d.id;render();return}pend=null;S.log=S.log.filter(x=>x.id!==d.id)}
+  else if(d.act==='make'){
+    const p=P(),n=Math.max(1,parseFloat(b.closest('.card').querySelector('[data-k="qty"]').value)||1);p.qty=n;const f=n/Math.max(1,+p.lote||1);const faltan=p.items.filter(it=>{const i=insById(it.ins);return !i||i.stock<it.q*f});
+    if(faltan.length){toast('Stock insuficiente: '+faltan.map(it=>insById(it.ins)?.nombre||'?').join(', '));return}
+    p.items.forEach(it=>{const i=insById(it.ins);i.stock=Math.round((i.stock-it.q*f)*1e6)/1e6});
+    const r=calc(p);S.log.unshift({id:uid(),f:new Date().toISOString(),nombre:p.nombre,n:n,precio:r.precio,costo:r.costo});
+    toast('Listo: se descontó el stock de '+n+' unidad(es)');
+  }
+  save();render();
+});
+render();
+</script>
+</body>
+</html>
